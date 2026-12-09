@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { ArrowDownLeft, ArrowUpRight, Bell, Settings, Wallet } from 'lucide-react-native';
+import { ArrowDownLeft, ArrowUpRight, Bell, MessageCircle, Settings, Wallet } from 'lucide-react-native';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { endpoints } from '../../api/endpoints';
@@ -20,7 +20,8 @@ import { formatRelative } from '../../utils/format';
 const ICONS: Record<string, typeof Bell> = {
   cash_in: ArrowDownLeft,
   cash_out: ArrowUpRight,
-  agent_low_float: Wallet
+  agent_low_float: Wallet,
+  agent_chat_message: MessageCircle
 };
 const ALERTS = new Set(['agent_low_float', 'security', 'cashout_locked']);
 

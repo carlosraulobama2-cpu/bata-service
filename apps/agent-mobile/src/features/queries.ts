@@ -29,6 +29,11 @@ export const useCommissionLines = () =>
     getNextPageParam: (last) => last.next_offset ?? undefined
   });
 
+/** Conversations with customers; the count of unread ones goes on the home screen. Refreshed every 30 s while the app is open. */
+export const useChats = (enabled = true) => useQuery({ queryKey: ['chats'], queryFn: endpoints.chats, refetchInterval: 30_000, staleTime: 10_000, enabled });
+/** One conversation: refreshed every 10 s while it is open, so the customer's messages arrive. */
+export const useChat = (id: string) => useQuery({ queryKey: ['chat', id], queryFn: () => endpoints.chat(id), refetchInterval: 10_000 });
+
 /** Bell badge: refreshed every minute while the app is open. */
 export const useUnreadCount = () => useQuery({ queryKey: ['notifications', 'unread'], queryFn: endpoints.unreadCount, refetchInterval: 60_000, staleTime: 15_000 });
 export const useNotifications = () =>

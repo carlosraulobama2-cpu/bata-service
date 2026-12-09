@@ -56,6 +56,8 @@ import type {
   AgentProfile,
   AgentUser,
   AppNotification,
+  ChatConversation,
+  ChatSummary,
   CommissionSummary,
   Customer,
   Figures,
@@ -91,6 +93,8 @@ interface AgentOut {
   level?: string;
   max_float_minor?: number;
   created_at: string;
+  no_cash?: boolean;
+  no_cash_since?: string | null;
 }
 interface OperationOut {
   id: string;
@@ -192,7 +196,9 @@ const toAgent = (a: AgentOut): AgentProfile => ({
   daily_cash_out_limit: a.daily_cash_out_limit_minor,
   level: a.level ?? '1',
   max_float: a.max_float_minor ?? 0,
-  created_at: a.created_at
+  created_at: a.created_at,
+  no_cash: a.no_cash ?? false,
+  no_cash_since: a.no_cash_since ?? null
 });
 
 export const toTransaction = (o: OperationOut): Transaction => ({
@@ -312,6 +318,16 @@ export const endpoints = {
       next_offset: r.next_offset
     })),
   nearbyAgents: () => api<{ agents: NearbyAgent[] }>('/agent/v1/nearby-agents').then((r) => r.agents),
+
+  // ---- «Sin efectivo» and the chat with customers ----
+  /** Customers see this agent in red («Sin efectivo») until it is turned off or the day ends. */
+  setNoCash: (noCash: boolean) => api<{ no_cash: boolean; no_cash_since: string | null }>('/agent/v1/cash-status', { method: 'PUT', body: { no_cash: noCash } }),
+  chats: () => api<{ chats: ChatSummary[]; unread_total: number }>('/agent/v1/chats'),
+  /** Opening it marks the customer's messages as read. */
+  chat: (id: string) => api<ChatConversation>(`/agent/v1/chats/${encodeURIComponent(id)}`),
+  sendChat: (id: string, message: string) => api<ChatConversation>(`/agent/v1/chats/${encodeURIComponent(id)}/messages`, { body: { message } }),
+  /** Stops (or lets again) this customer writing to the agent. */
+  blockChat: (id: string, blocked: boolean) => api<ChatConversation>(`/agent/v1/chats/${encodeURIComponent(id)}/block`, { body: { blocked } }),
   stats: (days: number) =>
     api<{ days: { date: string; cash_in: FiguresOut; cash_out: FiguresOut; commission_minor: number }[] }>(`/agent/v1/stats?days=${days}`).then((r) =>
       r.days.map((d) => ({ date: d.date, cash_in: toFigures(d.cash_in), cash_out: toFigures(d.cash_out), commission: d.commission_minor }))

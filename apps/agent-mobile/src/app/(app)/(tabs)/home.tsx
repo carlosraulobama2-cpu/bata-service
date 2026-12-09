@@ -1,10 +1,12 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { ArrowDownToLine, ArrowUpFromLine, BarChart3, Bell, HandCoins, Info, ListOrdered, Repeat, UserPlus, Users, Wallet, type LucideIcon } from 'lucide-react-native';
+import { ArrowDownToLine, ArrowUpFromLine, BarChart3, Bell, HandCoins, Info, ListOrdered, MessageCircle, Repeat, UserPlus, Users, Wallet, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../../api/client';
+import { endpoints } from '../../../api/endpoints';
 import { ActionTile } from '../../../components/ActionTile';
 import { Avatar } from '../../../components/Avatar';
 import { useSettings } from '../../../state/settings';
@@ -15,9 +17,10 @@ import { Screen } from '../../../components/Screen';
 import { EmptyState, ErrorState, Skeleton } from '../../../components/States';
 import { Text } from '../../../components/Text';
 import { TransactionRow } from '../../../components/TransactionRow';
+import { errorMessage } from '../../../features/errors';
 import { usePushPermission } from '../../../features/push';
 import { useOnboarding, verificationState } from '../../../features/verification';
-import { useMe, useToday, useUnreadCount } from '../../../features/queries';
+import { useChats, useMe, useToday, useUnreadCount } from '../../../features/queries';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { radius, space, tintBg, tints } from '../../../theme/tokens';
 import { formatTime, money } from '../../../utils/format';
@@ -31,6 +34,7 @@ export default function Dashboard() {
   const me = useMe();
   const today = useToday(me.data?.agent?.status === 'active');
   const unread = useUnreadCount().data?.unread_count ?? 0;
+  const unreadChats = useChats(me.data?.agent?.status === 'active').data?.unread_total ?? 0;
   const push = usePushPermission();
   const [infoOpen, setInfoOpen] = useState(false);
 
@@ -55,7 +59,8 @@ export default function Dashboard() {
     { tint: tints.teal, label: t('dashboard.actionCustomers'), Icon: Users, onPress: () => router.push('/customers'), disabled: !active },
     { tint: tints.pink, label: t('openCustomer.action'), Icon: UserPlus, onPress: () => router.push('/customers/open'), disabled: !active || offline },
     { tint: tints.purple, label: t('dashboard.actionStats'), Icon: BarChart3, onPress: () => router.push('/stats'), disabled: !active },
-    { tint: tints.green, label: t('dashboard.actionCash'), Icon: Wallet, onPress: () => router.push('/cash'), disabled: !active }
+    { tint: tints.green, label: t('dashboard.actionCash'), Icon: Wallet, onPress: () => router.push('/cash'), disabled: !active },
+    { tint: tints.orange, label: t('dashboard.actionChats'), Icon: MessageCircle, onPress: () => router.push('/chats'), disabled: !active, badge: unreadChats }
   ];
 
   return (
@@ -161,12 +166,19 @@ export default function Dashboard() {
           </View>
           <View style={styles.quickGrid}>
             {quick.map((q) => (
-              <QuickAction key={q.label} label={q.label} Icon={q.Icon} onPress={q.onPress} disabled={q.disabled} tint={q.tint} />
+              <QuickAction key={q.label} label={q.label} Icon={q.Icon} onPress={q.onPress} disabled={q.disabled} tint={q.tint} badge={'badge' in q ? q.badge : 0} />
             ))}
           </View>
         </View>
 
         {offline ? <Banner tone="offline">{t('common.offline')}</Banner> : null}
+        {/* «Sin efectivo»: one tap and customers see this agent in red, so nobody walks here for a withdrawal it cannot pay. */}
+        {active && agent ? <NoCashCard noCash={agent.no_cash} since={agent.no_cash_since} disabled={offline} /> : null}
+        {active && unreadChats > 0 ? (
+          <Banner tone="info" onPress={() => router.push('/chats')} action={t('chats.open')}>
+            {t('chats.banner', { count: unreadChats })}
+          </Banner>
+        ) : null}
         <AgentStateBanner />
         {agent?.status === 'active' && user && !hasPin ? (
           <Banner tone="warning" onPress={() => router.push('/security/pin')} action={t('pinChange.createAction')}>
@@ -325,7 +337,66 @@ function Stat({ label, value, accent }: { label: string; value: string; accent?:
   );
 }
 
-function QuickAction({ label, Icon, onPress, disabled, tint }: { label: string; Icon: LucideIcon; onPress: () => void; disabled?: boolean; tint: string }) {
+/** «Efectivo para retiros»: the agent marks that it has no cash; customers see it in red until it is turned off or the day ends. */
+function NoCashCard({ noCash, since, disabled }: { noCash: boolean; since: string | null; disabled?: boolean }) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const toggle = async () => {
+    if (!noCash) {
+      const sure =
+        Platform.OS === 'web'
+          ? window.confirm(t('noCash.confirm'))
+          : await new Promise<boolean>((resolve) =>
+              Alert.alert(t('noCash.markEmpty'), t('noCash.confirm'), [
+                { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(false) },
+                { text: t('noCash.markEmpty'), onPress: () => resolve(true) }
+              ])
+            );
+      if (!sure) return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await endpoints.setNoCash(!noCash);
+      await qc.invalidateQueries({ queryKey: ['me'] });
+    } catch (err) {
+      setError(errorMessage(err, t));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card style={noCash ? { backgroundColor: colors.dangerSoft, borderColor: colors.danger, borderWidth: 1 } : undefined}>
+      <View style={styles.noCash}>
+        <Text variant="overline" color={noCash ? 'danger' : 'textMuted'}>
+          {t('noCash.title')}
+        </Text>
+        <Text variant="body" color={noCash ? 'danger' : 'text'}>
+          {noCash ? t('noCash.on', { time: since ? formatTime(since) : '' }) : t('noCash.haveCash')}
+        </Text>
+        {noCash ? (
+          <Text variant="caption" color="textMuted">
+            {t('noCash.hint')}
+          </Text>
+        ) : null}
+        <Button
+          label={noCash ? t('noCash.markFull') : t('noCash.markEmpty')}
+          variant={noCash ? 'primary' : 'danger'}
+          onPress={() => void toggle()}
+          loading={busy}
+          disabled={disabled}
+          testID="home-no-cash"
+        />
+        {error ? <Banner tone="danger">{error}</Banner> : null}
+      </View>
+    </Card>
+  );
+}
+
+function QuickAction({ label, Icon, onPress, disabled, tint, badge = 0 }: { label: string; Icon: LucideIcon; onPress: () => void; disabled?: boolean; tint: string; badge?: number }) {
   const { colors } = useTheme();
   return (
     <Pressable
@@ -338,6 +409,13 @@ function QuickAction({ label, Icon, onPress, disabled, tint }: { label: string; 
     >
       <View style={[styles.quickIcon, { backgroundColor: tintBg(tint) }]}>
         <Icon size={21} color={tint} strokeWidth={1.8} />
+        {badge > 0 ? (
+          <View style={[styles.badge, { backgroundColor: colors.danger, borderColor: colors.surfaceAlt }]}>
+            <Text variant="caption" style={styles.badgeText}>
+              {badge > 9 ? '9+' : badge}
+            </Text>
+          </View>
+        ) : null}
       </View>
       <Text variant="label" align="center" numberOfLines={2}>
         {label}
@@ -372,5 +450,6 @@ const styles = StyleSheet.create({
   list: { paddingHorizontal: space.sm, paddingBottom: space.sm },
   skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.sm },
   modalBackdrop: { flex: 1, justifyContent: 'center', padding: space.xl },
-  modalCard: { gap: space.md }
+  modalCard: { gap: space.md },
+  noCash: { gap: space.sm }
 });

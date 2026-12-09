@@ -48,6 +48,30 @@ export interface AgentProfile {
   level: string;
   max_float: number;
   created_at: string;
+  /** «Sin efectivo»: customers see this agent in red (no withdrawals) until it is turned off or the day ends. */
+  no_cash: boolean;
+  no_cash_since: string | null;
+}
+
+/** A conversation with a customer (the customer wrote first from the Velynt app). */
+export interface ChatSummary {
+  id: string;
+  /** Masked like at the counter: «María N. O.». */
+  customer: { name: string; public_id: string };
+  blocked: boolean;
+  last_message_at: string;
+  unread?: number;
+  last_message?: { from: 'customer' | 'agent'; body: string } | null;
+}
+export interface ChatMessage {
+  id: string;
+  from: 'customer' | 'agent';
+  body: string;
+  created_at: string;
+}
+export interface ChatConversation {
+  chat: ChatSummary;
+  messages: ChatMessage[];
 }
 
 export interface AgentUser {

@@ -95,6 +95,7 @@ export const es = {
     actionCustomers: 'Clientes',
     actionStats: 'Estadísticas',
     actionCash: 'Efectivo',
+    actionChats: 'Mensajes',
     limitOf: 'Límite {{max}} · {{level}}',
     greetingMorning: 'Buenos días, {{name}}',
     greetingAfternoon: 'Buenas tardes, {{name}}',
@@ -514,6 +515,36 @@ export const es = {
     usedOf: '{{used}} de {{max}}',
     resets: 'El límite diario se reinicia cada día a la 01:00 (hora de Malabo).'
   },
+  noCash: {
+    title: 'Efectivo para retiros',
+    haveCash: 'Los clientes ven que puedes pagar retiros.',
+    markEmpty: 'No tengo efectivo',
+    on: 'Los clientes te ven en rojo «Sin efectivo» desde las {{time}}. Siguen pudiendo hacer depósitos.',
+    markFull: 'Ya tengo efectivo',
+    hint: 'Se quita sola al acabar el día.',
+    confirm: '¿Marcar «Sin efectivo»? Los clientes te verán en rojo y no vendrán a retirar hasta que lo quites.'
+  },
+  chats: {
+    title: 'Mensajes de clientes',
+    intro: 'Los clientes te escriben desde la app Velynt, por ejemplo para saber si tienes efectivo antes de venir.',
+    empty: 'Todavía no te ha escrito ningún cliente.',
+    you: 'Tú',
+    placeholder: 'Escribe tu respuesta…',
+    send: 'Enviar respuesta',
+    quickYes: 'Sí, tengo efectivo. Te espero.',
+    quickNo: 'Ahora no tengo efectivo, lo siento.',
+    quickLater: 'Tendré efectivo en un rato. Te aviso.',
+    safety: 'Nunca pidas a un cliente sus 4 números ni su código de retiro por aquí: el código se enseña en tu mostrador.',
+    block: 'Bloquear',
+    unblock: 'Desbloquear',
+    blocked: 'Has bloqueado a este cliente: no puede escribirte.',
+    blockConfirm: '¿Bloquear a este cliente? No podrá escribirte más hasta que lo desbloquees.',
+    unread_one: '{{count}} mensaje nuevo',
+    unread_other: '{{count}} mensajes nuevos',
+    banner_one: 'Tienes {{count}} mensaje de un cliente.',
+    banner_other: 'Tienes {{count}} mensajes de clientes.',
+    open: 'Ver'
+  },
   errors: {
     // Creating accounts (sign-up, or an account opened for a customer)
     phone_taken: 'Ese teléfono ya tiene una cuenta Velynt.',
@@ -527,6 +558,7 @@ export const es = {
     request_already_decided: 'Esta solicitud ya fue revisada.',
     float_request_not_found: 'No encontramos esa solicitud.',
     agent_not_found: 'No hay ningún agente activo con ese código.',
+    chat_not_found: 'No encontramos esa conversación.',
     same_agent: 'No puedes transferirte saldo a ti mismo.',
     receiver_over_max_float: 'El otro agente superaría su saldo máximo.',
     no_avatar: 'No tienes foto de perfil.',

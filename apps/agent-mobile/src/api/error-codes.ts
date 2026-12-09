@@ -30,6 +30,7 @@ export const API_ERROR_CODES = [
   'request_already_decided',
   'float_request_not_found',
   'agent_not_found',
+  'chat_not_found',
   'same_agent',
   'receiver_over_max_float',
   'no_avatar',

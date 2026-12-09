@@ -51,6 +51,8 @@ function SignedIn() {
         <Stack.Screen name="movements/index" />
         <Stack.Screen name="customers/index" />
         <Stack.Screen name="stats/index" />
+        <Stack.Screen name="chats/index" />
+        <Stack.Screen name="chats/[id]" />
         <Stack.Screen name="settings/index" />
         <Stack.Screen name="notification-settings" />
         <Stack.Screen name="security/pin" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />

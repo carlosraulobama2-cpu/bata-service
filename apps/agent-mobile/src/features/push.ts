@@ -76,7 +76,8 @@ const NOTICE_ROUTES: Record<string, string> = {
   agent_float: '/movements',
   agent_referral_paid: '/commissions',
   agent_fraud_check: '/operations',
-  security_pin_changed: '/security'
+  security_pin_changed: '/security',
+  agent_chat_message: '/chats'
 };
 
 /** Where a notice takes the agent: its operation when it has one, else the screen for its type. */
@@ -87,6 +88,8 @@ export function routeForNotice(type: string | undefined, operationId: unknown): 
 
 /** Where a tapped push notification takes the agent (Velynt sends the operation as `transfer_id`). */
 export function routeForNotification(data: Record<string, unknown> | undefined): string {
+  // A customer's message: that conversation.
+  if (data?.type === 'agent_chat_message' && typeof data.chat_id === 'string' && /^[0-9a-f-]{36}$/i.test(data.chat_id)) return `/chats/${data.chat_id}`;
   return routeForNotice(typeof data?.type === 'string' ? data.type : undefined, data?.transfer_id ?? data?.transaction_id) ?? '/notifications';
 }
 
@@ -122,6 +125,8 @@ export function usePushListeners(): void {
       void qc.invalidateQueries({ queryKey: ['notifications'] });
       void qc.invalidateQueries({ queryKey: ['me'] });
       void qc.invalidateQueries({ queryKey: ['transactions'] });
+      void qc.invalidateQueries({ queryKey: ['chats'] });
+      void qc.invalidateQueries({ queryKey: ['chat'] });
     });
     const tapped = Notifications.addNotificationResponseReceivedListener((response) => {
       router.push(routeForNotification(response.notification.request.content.data as Record<string, unknown>) as never);
