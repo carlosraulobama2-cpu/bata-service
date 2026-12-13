@@ -157,6 +157,8 @@ export interface AppNotification {
   title: string;
   body: string;
   related_operation_id: string | null;
+  /** A customer's message: the conversation it opens. */
+  chat_id?: string | null;
   created_at: string;
   read_at: string | null;
 }

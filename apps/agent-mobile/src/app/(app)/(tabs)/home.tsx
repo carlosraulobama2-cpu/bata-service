@@ -34,12 +34,14 @@ export default function Dashboard() {
   const me = useMe();
   const today = useToday(me.data?.agent?.status === 'active');
   const unread = useUnreadCount().data?.unread_count ?? 0;
-  const unreadChats = useChats(me.data?.agent?.status === 'active').data?.unread_total ?? 0;
+  const chats = useChats(me.data?.agent?.status === 'active');
+  const unreadChats = chats.data?.unread_total ?? 0;
   const push = usePushPermission();
   const [infoOpen, setInfoOpen] = useState(false);
 
-  const refreshing = me.isRefetching || today.isRefetching;
-  const refresh = () => Promise.all([me.refetch(), me.data?.agent?.status === 'active' ? today.refetch() : null]);
+  const refreshing = me.isRefetching || today.isRefetching || chats.isRefetching;
+  // The messages too: pulling down did not bring a customer's new message to the badge.
+  const refresh = () => Promise.all([me.refetch(), ...(me.data?.agent?.status === 'active' ? [today.refetch(), chats.refetch()] : [])]);
   const offline = [me.error, today.error].some((e) => e instanceof ApiError && e.isNetwork);
 
   const agent = me.data?.agent;
@@ -375,7 +377,7 @@ function NoCashCard({ noCash, since, disabled }: { noCash: boolean; since: strin
           {t('noCash.title')}
         </Text>
         <Text variant="body" color={noCash ? 'danger' : 'text'}>
-          {noCash ? t('noCash.on', { time: since ? formatTime(since) : '' }) : t('noCash.haveCash')}
+          {noCash ? (since ? t('noCash.on', { time: formatTime(since) }) : t('noCash.onNow')) : t('noCash.haveCash')}
         </Text>
         {noCash ? (
           <Text variant="caption" color="textMuted">

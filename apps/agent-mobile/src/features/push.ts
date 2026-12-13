@@ -76,21 +76,25 @@ const NOTICE_ROUTES: Record<string, string> = {
   agent_float: '/movements',
   agent_referral_paid: '/commissions',
   agent_fraud_check: '/operations',
-  security_pin_changed: '/security',
-  agent_chat_message: '/chats'
+  security_pin_changed: '/security'
 };
 
-/** Where a notice takes the agent: its operation when it has one, else the screen for its type. */
-export function routeForNotice(type: string | undefined, operationId: unknown): string | null {
-  if (typeof operationId === 'string' && /^[0-9a-f-]{36}$/i.test(operationId)) return `/transaction/${operationId}`;
+const ID = /^[0-9a-f-]{36}$/i;
+
+/**
+ * Where a notice takes the agent: its operation when it has one, else the screen for its type. A customer's message opens
+ * that conversation (`chatId`). The same type without a conversation is an answer the account got as a customer in Velynt:
+ * it has no screen here (it opened the agent's own inbox, where that conversation is not).
+ */
+export function routeForNotice(type: string | undefined, operationId: unknown, chatId?: unknown): string | null {
+  if (type === 'agent_chat_message') return typeof chatId === 'string' && ID.test(chatId) ? `/chats/${chatId}` : null;
+  if (typeof operationId === 'string' && ID.test(operationId)) return `/transaction/${operationId}`;
   return (type && NOTICE_ROUTES[type]) || null;
 }
 
 /** Where a tapped push notification takes the agent (Velynt sends the operation as `transfer_id`). */
 export function routeForNotification(data: Record<string, unknown> | undefined): string {
-  // A customer's message: that conversation.
-  if (data?.type === 'agent_chat_message' && typeof data.chat_id === 'string' && /^[0-9a-f-]{36}$/i.test(data.chat_id)) return `/chats/${data.chat_id}`;
-  return routeForNotice(typeof data?.type === 'string' ? data.type : undefined, data?.transfer_id ?? data?.transaction_id) ?? '/notifications';
+  return routeForNotice(typeof data?.type === 'string' ? data.type : undefined, data?.transfer_id ?? data?.transaction_id, data?.chat_id) ?? '/notifications';
 }
 
 /** Status of push on this phone and a way to turn it on (for banners and settings). */

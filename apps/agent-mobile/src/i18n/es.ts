@@ -520,6 +520,7 @@ export const es = {
     haveCash: 'Los clientes ven que puedes pagar retiros.',
     markEmpty: 'No tengo efectivo',
     on: 'Los clientes te ven en rojo «Sin efectivo» desde las {{time}}. Siguen pudiendo hacer depósitos.',
+    onNow: 'Los clientes te ven en rojo «Sin efectivo». Siguen pudiendo hacer depósitos.',
     markFull: 'Ya tengo efectivo',
     hint: 'Se quita sola al acabar el día.',
     confirm: '¿Marcar «Sin efectivo»? Los clientes te verán en rojo y no vendrán a retirar hasta que lo quites.'

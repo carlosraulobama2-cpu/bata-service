@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import { Send, ShieldCheck } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { endpoints } from '../../../api/endpoints';
 import type { ChatConversation } from '../../../api/types';
@@ -42,23 +42,28 @@ export default function ChatScreen() {
   const scroll = useRef<ScrollView>(null);
   const data = q.data;
 
-  // Opening it marked the messages read: the badges on the list and on the home screen go down.
+  // Opening it marked the messages read: the badges on the list and on the home screen go down. Keyed on the last message
+  // (the server sends the latest 200, so the count stops changing in a long conversation).
+  const lastMessageId = data?.messages.at(-1)?.id;
   useEffect(() => {
     if (data) void qc.invalidateQueries({ queryKey: ['chats'] });
-  }, [data?.messages.length, qc]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [lastMessageId, qc]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const update = (next: ChatConversation) => {
+  const update = async (next: ChatConversation) => {
+    // A refresh that left before this answer would bring back the conversation without the new message.
+    await qc.cancelQueries({ queryKey: ['chat', String(id)] });
     qc.setQueryData(['chat', String(id)], next);
     void qc.invalidateQueries({ queryKey: ['chats'] });
   };
 
-  const send = async (message: string) => {
+  /** `fromBox`: the message is what the agent typed (a quick answer leaves what is typed in the box). */
+  const send = async (message: string, fromBox: boolean) => {
     if (!message.trim() || busy) return;
     setBusy(true);
     setError(null);
     try {
-      update(await endpoints.sendChat(String(id), message.trim()));
-      setText('');
+      await update(await endpoints.sendChat(String(id), message.trim()));
+      if (fromBox) setText('');
     } catch (err) {
       setError(errorMessage(err, t));
     } finally {
@@ -67,13 +72,17 @@ export default function ChatScreen() {
   };
 
   const toggleBlock = async () => {
-    if (!data) return;
+    if (!data || busy) return;
     const blocking = !data.chat.blocked;
     if (blocking && !(await confirm(t('chats.block'), t('chats.blockConfirm'), t('chats.block'), t('common.cancel')))) return;
+    setBusy(true);
+    setError(null);
     try {
-      update(await endpoints.blockChat(String(id), blocking));
+      await update(await endpoints.blockChat(String(id), blocking));
     } catch (err) {
       setError(errorMessage(err, t));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -84,7 +93,7 @@ export default function ChatScreen() {
           title={data?.chat.customer.name ?? t('chats.title')}
           trailing={
             data ? (
-              <Pressable onPress={() => void toggleBlock()} accessibilityRole="button" hitSlop={10} testID="chat-block">
+              <Pressable onPress={() => void toggleBlock()} disabled={busy} accessibilityRole="button" hitSlop={10} testID="chat-block">
                 <Text variant="label" color={data.chat.blocked ? 'primary' : 'danger'}>
                   {data.chat.blocked ? t('chats.unblock') : t('chats.block')}
                 </Text>
@@ -95,7 +104,8 @@ export default function ChatScreen() {
       }
       padded={false}
     >
-      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {/* Screen already keeps the box above the keyboard: a second one here added the keyboard's height twice on iPhones. */}
+      <View style={styles.fill}>
         <ScrollView ref={scroll} contentContainerStyle={styles.scroll} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}>
           {q.isLoading ? (
             <View style={{ gap: space.md }}>
@@ -132,7 +142,7 @@ export default function ChatScreen() {
                   key={key}
                   accessibilityRole="button"
                   disabled={busy}
-                  onPress={() => void send(t(key))}
+                  onPress={() => void send(t(key), false)}
                   style={({ pressed }) => [styles.quick, { borderColor: colors.border, backgroundColor: colors.surface, opacity: busy ? 0.5 : pressed ? 0.8 : 1 }]}
                   testID={`chat-${key}`}
                 >
@@ -161,14 +171,14 @@ export default function ChatScreen() {
               accessibilityLabel={t('chats.send')}
               testID="chat-send"
               disabled={!text.trim() || busy}
-              onPress={() => void send(text)}
+              onPress={() => void send(text, true)}
               style={[styles.send, { backgroundColor: colors.primary, opacity: !text.trim() || busy ? 0.5 : 1 }]}
             >
               {busy ? <ActivityIndicator color={colors.onPrimary} /> : <Send size={18} color={colors.onPrimary} />}
             </Pressable>
           </View>
         ) : null}
-      </KeyboardAvoidingView>
+      </View>
     </Screen>
   );
 }

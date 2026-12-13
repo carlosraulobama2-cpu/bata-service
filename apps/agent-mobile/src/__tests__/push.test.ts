@@ -5,7 +5,7 @@ jest.mock('expo-crypto', () => ({ randomUUID: () => 'x', getRandomBytes: () => n
 jest.mock('expo-secure-store', () => ({}));
 jest.mock('expo-local-authentication', () => ({}));
 
-import { routeForNotification } from '../features/push';
+import { routeForNotice, routeForNotification } from '../features/push';
 
 describe('tapping a push', () => {
   it('opens the operation when there is one, else the screen for its type, else the inbox', () => {
@@ -16,5 +16,15 @@ describe('tapping a push', () => {
     expect(routeForNotification({ type: 'something_new', transfer_id: null })).toBe('/notifications');
     expect(routeForNotification({ transfer_id: '../../evil' })).toBe('/notifications');
     expect(routeForNotification(undefined)).toBe('/notifications');
+  });
+
+  it("a customer's message opens its conversation, and an answer received as a customer opens nothing here", () => {
+    const chat = '7c1d9e2a-4b3f-4a5e-8d6c-1f2e3d4c5b6a';
+    expect(routeForNotification({ type: 'agent_chat_message', chat_id: chat })).toBe(`/chats/${chat}`);
+    expect(routeForNotification({ type: 'agent_chat_message', agent_code: 'AG-000001' })).toBe('/notifications');
+    expect(routeForNotification({ type: 'agent_chat_message', chat_id: '../../evil' })).toBe('/notifications');
+    // The list of notices: the same rules.
+    expect(routeForNotice('agent_chat_message', null, chat)).toBe(`/chats/${chat}`);
+    expect(routeForNotice('agent_chat_message', null, null)).toBeNull();
   });
 });

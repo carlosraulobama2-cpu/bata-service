@@ -39,7 +39,7 @@ export default function NotificationsScreen() {
     if (!n.read_at) await endpoints.readNotification(n.id).catch(() => undefined);
     void refreshBadge();
     // Every notice opens its screen (before, only those about an operation did anything).
-    const route = routeForNotice(n.type, n.related_operation_id);
+    const route = routeForNotice(n.type, n.related_operation_id, n.chat_id);
     if (route) router.push(route as never);
   };
 

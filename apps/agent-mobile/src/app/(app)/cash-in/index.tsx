@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { endpoints, maskedCustomer } from '../../../api/endpoints';
@@ -52,11 +52,20 @@ export default function CashInScreen() {
   const close = () => (router.canGoBack() ? router.back() : router.replace('/home'));
 
   const who = by === 'phone' ? { phone: `${PREFIX}${digits}` } : { customerId: number.trim() };
+  // The money goes to the customer whose name the agent confirmed, not to whatever the field says now.
   const op = useOperation((key, stepUp) =>
     topup
       ? endpoints.completeTopup({ topupId: topup.topup_id, key, stepUp, prompt: t('confirm.biometricPrompt') })
-      : endpoints.cashIn({ customer: who, amount, key, stepUp, prompt: t('confirm.biometricPrompt') })
+      : endpoints.cashIn({ customer: customer ? { customerId: customer.id } : who, amount, key, stepUp, prompt: t('confirm.biometricPrompt') })
   );
+  // Each edit of the phone or number makes an answer still on its way stale: it must not show another person's name.
+  const lookupNumber = useRef(0);
+  const edited = () => {
+    lookupNumber.current += 1;
+    setLooking(false);
+    setCustomer(null);
+    setError(null);
+  };
   const topupSeconds = useCountdown(topup?.expires_at);
 
   useEffect(() => {
@@ -85,14 +94,16 @@ export default function CashInScreen() {
   }, [amount, limit, available, t]);
 
   const lookup = async () => {
+    const mine = ++lookupNumber.current;
     setLooking(true);
     setError(null);
     try {
-      setCustomer(await endpoints.lookupCustomer(who));
+      const found = await endpoints.lookupCustomer(who);
+      if (mine === lookupNumber.current) setCustomer(found);
     } catch (err) {
-      setError(errorMessage(err, t));
+      if (mine === lookupNumber.current) setError(errorMessage(err, t));
     } finally {
-      setLooking(false);
+      if (mine === lookupNumber.current) setLooking(false);
     }
   };
 
@@ -176,8 +187,7 @@ export default function CashInScreen() {
             value={by}
             onChange={(v) => {
               setBy(v);
-              setCustomer(null);
-              setError(null);
+              edited();
             }}
             options={[
               { value: 'phone', label: t('cashIn.byPhone') },
@@ -195,8 +205,7 @@ export default function CashInScreen() {
                   value={groupDigits(digits)}
                   onChangeText={(v) => {
                     setDigits(v.replace(/\D/g, '').slice(0, 9));
-                    setCustomer(null);
-                    setError(null);
+                    edited();
                   }}
                   keyboardType="phone-pad"
                   autoFocus
@@ -216,8 +225,7 @@ export default function CashInScreen() {
                 value={number}
                 onChangeText={(v) => {
                   setNumber(v.toUpperCase().slice(0, 20));
-                  setCustomer(null);
-                  setError(null);
+                  edited();
                 }}
                 autoCapitalize="characters"
                 autoCorrect={false}
